@@ -24,6 +24,12 @@ struct PhotoSorterApp: App {
         .windowStyle(.titleBar)
         .defaultSize(width: 1360, height: 860)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    store.updater.checkForUpdates(silent: false)
+                }
+            }
+
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") {
                     store.promptOpenFolder()

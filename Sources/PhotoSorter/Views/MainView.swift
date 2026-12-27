@@ -5,12 +5,14 @@ import UniformTypeIdentifiers
 struct MainView: View {
     @ObservedObject var store: PhotoStore
     @ObservedObject private var cast: TVCastServer
+    @ObservedObject private var updater: UpdateService
     @State private var eventMonitor: KeyboardEventBridge?
     @State private var isDropTargeted: Bool = false
 
     init(store: PhotoStore) {
         self.store = store
         self._cast = ObservedObject(wrappedValue: store.tvCast)
+        self._updater = ObservedObject(wrappedValue: store.updater)
     }
 
     var body: some View {
@@ -61,6 +63,9 @@ struct MainView: View {
         }
         .sheet(isPresented: $store.showSettingsSheet) {
             SettingsSheet(store: store)
+        }
+        .sheet(isPresented: $updater.showUpdateSheet) {
+            UpdateSheet(updater: updater)
         }
         .alert(
             "Finder Tag Error",
@@ -195,6 +200,26 @@ struct MainView: View {
             }
             .padding(2)
             .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+
+            // Update available pill
+            if let release = updater.availableRelease {
+                Button {
+                    updater.showUpdateSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 11))
+                        Text(release.tagName)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(PhotoTag.shortlist.color.opacity(0.9), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Update available: \(release.tagName)")
+            }
 
             // TV Cast button (local Wi-Fi / Android TV / Chrome Cast)
             Button {
@@ -398,6 +423,18 @@ struct MainView: View {
             }
 
             Spacer()
+
+            HStack(spacing: 12) {
+                Text("v\(updater.currentVersion)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Button("Check for Updates") {
+                    updater.checkForUpdates(silent: false)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .buttonStyle(.plain)
+                .foregroundStyle(updater.availableRelease != nil ? PhotoTag.shortlist.color : .secondary)
+            }
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -477,7 +514,7 @@ final class KeyboardEventBridge {
         guard let store else { return false }
         // Never intercept while typing inside a text field or while a modal sheet is open.
         if isTypingInTextField() { return false }
-        if store.showExportSheet || store.showSettingsSheet { return false }
+        if store.showExportSheet || store.showSettingsSheet || store.updater.showUpdateSheet { return false }
 
         let mods = event.modifierFlags.intersection([.command, .control, .option])
         let keyCode = event.keyCode

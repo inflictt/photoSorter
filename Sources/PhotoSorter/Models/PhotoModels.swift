@@ -322,6 +322,7 @@ struct AppPreferences: Codable, Equatable, Sendable {
     var cacheBudgetMB: Int = 1024
     var showHUD: Bool = true
     var showFilmstrip: Bool = true
+    var autoCheckUpdates: Bool = true
 }
 
 struct FolderSessionData: Codable, Sendable {

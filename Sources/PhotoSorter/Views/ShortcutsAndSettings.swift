@@ -97,6 +97,23 @@ struct SettingsSheet: View {
                     set: { val in store.updatePreferences { $0.includeSubfolders = val } }
                 ))
 
+                Toggle("Automatically check for updates on launch", isOn: Binding(
+                    get: { store.preferences.autoCheckUpdates },
+                    set: { val in store.updatePreferences { $0.autoCheckUpdates = val } }
+                ))
+
+                HStack {
+                    Text("Version v\(store.updater.currentVersion)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check for Updates…") {
+                        store.showSettingsSheet = false
+                        store.updater.checkForUpdates(silent: false)
+                    }
+                    .controlSize(.small)
+                }
+
                 Picker("Space / Z zoom behavior", selection: Binding(
                     get: { store.preferences.zoomBehavior },
                     set: { val in store.updatePreferences { $0.zoomBehavior = val } }
@@ -133,6 +150,6 @@ struct SettingsSheet: View {
             .formStyle(.grouped)
         }
         .padding(20)
-        .frame(width: 460, height: 340)
+        .frame(width: 460, height: 400)
     }
 }

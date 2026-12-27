@@ -125,6 +125,7 @@ final class PhotoStore: ObservableObject {
     @Published var showTVCastPopover: Bool = false
 
     let tvCast = TVCastServer()
+    let updater = UpdateService()
 
     // MARK: - Private Internals
 
@@ -155,6 +156,14 @@ final class PhotoStore: ObservableObject {
         self.recentFolders = sessionStore.loadRecentFolders()
         imageCache.updateBudget(mb: prefs.cacheBudgetMB)
         tvCast.attach(to: self)
+        if prefs.autoCheckUpdates {
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await MainActor.run {
+                    self?.updater.checkForUpdates(silent: true)
+                }
+            }
+        }
     }
 
     private func notifyCast() {

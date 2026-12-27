@@ -222,4 +222,55 @@ struct PhotoSorterTests {
         let decoded = try JSONDecoder().decode(CastSnapshot.self, from: stateData)
         #expect(decoded == snapshot)
     }
+
+    @Test("UpdateService compares semantic versions accurately")
+    func updateServiceVersionComparison() {
+        #expect(UpdateService.isNewerVersion("v1.0.1", than: "1.0.0") == true)
+        #expect(UpdateService.isNewerVersion("v1.10.0", than: "1.2.0") == true)
+        #expect(UpdateService.isNewerVersion("v2.0", than: "1.9.9") == true)
+        #expect(UpdateService.isNewerVersion("v1.0.0", than: "1.0.0") == false)
+        #expect(UpdateService.isNewerVersion("v1.0", than: "1.0.0") == false)
+        #expect(UpdateService.isNewerVersion("0.9.9", than: "1.0.0") == false)
+    }
+
+    @Test("UpdateService parses GitHub release JSON and SHA256SUMS.txt")
+    func updateServiceReleaseParsingAndChecksum() throws {
+        let json = """
+        {
+          "tag_name": "v1.2.0",
+          "name": "PhotoSorter v1.2.0",
+          "body": "Bug fixes and speed improvements",
+          "html_url": "https://github.com/inflictt/photoSorter/releases/tag/v1.2.0",
+          "assets": [
+            {
+              "name": "PhotoSorter-v1.2.0-macOS.dmg",
+              "browser_download_url": "https://example.com/app.dmg",
+              "size": 1200000
+            },
+            {
+              "name": "PhotoSorter-v1.2.0-macOS.zip",
+              "browser_download_url": "https://example.com/app.zip",
+              "size": 750000
+            },
+            {
+              "name": "SHA256SUMS.txt",
+              "browser_download_url": "https://example.com/SHA256SUMS.txt",
+              "size": 190
+            }
+          ]
+        }
+        """
+        let release = try JSONDecoder().decode(GitHubReleaseInfo.self, from: Data(json.utf8))
+        #expect(release.tagName == "v1.2.0")
+        #expect(release.macZipAsset?.name == "PhotoSorter-v1.2.0-macOS.zip")
+        #expect(release.checksumAsset?.name == "SHA256SUMS.txt")
+
+        let expected = String(repeating: "a", count: 64)
+        let sums = """
+        \(String(repeating: "b", count: 64))  PhotoSorter-v1.2.0-macOS.dmg
+        \(expected)  PhotoSorter-v1.2.0-macOS.zip
+        """
+        #expect(UpdateService.parseChecksum(for: "PhotoSorter-v1.2.0-macOS.zip", from: sums) == expected)
+        #expect(UpdateService.parseChecksum(for: "missing.zip", from: sums) == nil)
+    }
 }
