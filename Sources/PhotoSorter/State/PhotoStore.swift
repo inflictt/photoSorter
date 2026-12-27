@@ -267,7 +267,11 @@ final class PhotoStore: ObservableObject {
         let includeSub = preferences.includeSubfolders
         let burstThreshold = preferences.burstThresholdSeconds
         let savedLastPhotoID = savedSession?.lastPhotoID
-        weak let storeRef = self
+        final class WeakStoreRef: @unchecked Sendable {
+            weak var store: PhotoStore?
+            init(_ store: PhotoStore) { self.store = store }
+        }
+        let storeBox = WeakStoreRef(self)
 
         scanTask = Task {
             var receivedInitial = false
@@ -277,12 +281,12 @@ final class PhotoStore: ObservableObject {
                 burstThresholdSeconds: burstThreshold,
                 onProgress: { count in
                     Task { @MainActor in
-                        storeRef?.scanCount = count
+                        storeBox.store?.scanCount = count
                     }
                 },
                 onInitialBatch: { initial in
                     Task { @MainActor in
-                        guard let store = storeRef, !Task.isCancelled, !receivedInitial else { return }
+                        guard let store = storeBox.store, !Task.isCancelled, !receivedInitial else { return }
                         receivedInitial = true
                         store.applyScannedPhotos(initial, isFinal: false, restorePhotoID: savedLastPhotoID)
                     }
@@ -290,7 +294,7 @@ final class PhotoStore: ObservableObject {
             )
 
             await MainActor.run {
-                guard let store = storeRef, !Task.isCancelled else { return }
+                guard let store = storeBox.store, !Task.isCancelled else { return }
                 store.applyScannedPhotos(result, isFinal: true, restorePhotoID: savedLastPhotoID)
                 store.isScanning = false
                 store.isIndexingEXIF = false

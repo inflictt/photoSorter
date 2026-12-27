@@ -376,29 +376,32 @@ final class TVCastHTTPServer: @unchecked Sendable {
         self.listener = listener
 
         return try await withCheckedThrowingContinuation { continuation in
-            let lock = NSLock()
-            var resumed = false
-            let finish: @Sendable (@Sendable () -> Void) -> Void = { body in
-                lock.lock()
-                let shouldRun = !resumed
-                resumed = true
-                lock.unlock()
-                if shouldRun { body() }
+            final class OnceFlag: @unchecked Sendable {
+                private let lock = NSLock()
+                private var resumed = false
+                func run(_ body: () -> Void) {
+                    lock.lock()
+                    let shouldRun = !resumed
+                    resumed = true
+                    lock.unlock()
+                    if shouldRun { body() }
+                }
             }
+            let once = OnceFlag()
 
             listener.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    finish {
+                    once.run {
                         let actualPort = listener.port?.rawValue ?? port
                         continuation.resume(returning: actualPort)
                     }
                 case .failed(let err):
-                    finish {
+                    once.run {
                         continuation.resume(throwing: err)
                     }
                 case .cancelled:
-                    finish {
+                    once.run {
                         continuation.resume(throwing: CancellationError())
                     }
                 default:
