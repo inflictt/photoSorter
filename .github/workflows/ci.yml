@@ -10,7 +10,15 @@ jobs:
   build-and-test:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          rm -rf .git
+          git clone --depth 1 \
+            "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --depth 1 origin "${{ github.ref }}"
+            git checkout --detach FETCH_HEAD
+          fi
 
       - name: Show Swift version
         run: swift --version
