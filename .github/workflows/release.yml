@@ -1,0 +1,58 @@
+name: Release macOS App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build, sign, and package DMG & ZIP
+        run: |
+          chmod +x scripts/bundle.sh scripts/package_release.sh
+          ./scripts/package_release.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.version }}
+          name: PhotoSorter ${{ steps.meta.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## Download (macOS 14+ · Apple Silicon)
+            - **`PhotoSorter-${{ steps.meta.outputs.version }}-macOS.dmg`** — drag `PhotoSorter.app` into **Applications**
+            - **`PhotoSorter-${{ steps.meta.outputs.version }}-macOS.zip`** — unzip and move `PhotoSorter.app` into **Applications**
+
+            > **First launch (unsigned app):** Because this release is ad-hoc signed without a paid Apple Developer certificate, macOS Gatekeeper may show an alert on first launch.
+            > To open it:
+            > 1. Right-click `PhotoSorter.app` → **Open**, or go to **System Settings → Privacy & Security → Open Anyway**.
+            > 2. Or run in Terminal: `xattr -dr com.apple.quarantine /Applications/PhotoSorter.app`
+          files: |
+            dist/PhotoSorter-${{ steps.meta.outputs.version }}-macOS.dmg
+            dist/PhotoSorter-${{ steps.meta.outputs.version }}-macOS.zip
+            dist/SHA256SUMS.txt

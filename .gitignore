@@ -1,0 +1,20 @@
+# Swift / SPM build outputs
+.build/
+.swiftpm/
+build/
+dist/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+
+# Release archives
+*.dmg
+*.zip
+SHA256SUMS.txt
+
+# macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
